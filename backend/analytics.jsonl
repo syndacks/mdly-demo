@@ -1,0 +1,4 @@
+{"domain": "www.timeforkids.com", "method": "dom", "success": true, "latency": 10, "cached": false, "unknownDomain": true, "error": null, "timestamp": "2026-01-24T01:33:18.799Z", "logged_at": "2026-01-24T01:33:18.801687"}
+{"domain": "www.timeforkids.com", "method": "dom", "success": true, "latency": 11, "cached": false, "unknownDomain": true, "error": null, "timestamp": "2026-01-24T01:33:49.977Z", "logged_at": "2026-01-24T01:33:49.979704"}
+{"domain": "www.timeforkids.com", "method": "dom", "success": true, "latency": 14, "cached": true, "unknownDomain": true, "error": null, "timestamp": "2026-01-24T01:33:58.688Z", "logged_at": "2026-01-24T01:33:58.689577"}
+{"domain": "wow.boomlearning.com", "method": "screenshot", "success": false, "latency": 11, "cached": false, "unknownDomain": false, "error": "Unexpected token 'I', \"Internal S\"... is not valid JSON", "timestamp": "2026-01-24T01:39:15.059Z", "logged_at": "2026-01-24T01:39:15.071220"}
