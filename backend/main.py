@@ -1,7 +1,15 @@
+import time
+from pathlib import Path
+from typing import Optional
+
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from pydantic import BaseModel
-from typing import Optional
-import time
+
+# Load env before importing modules that read env vars at runtime.
+_ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(_ROOT / ".env")
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 from extractors.vision import extract_via_vision
 from extractors.google_docs import extract_via_google_docs
