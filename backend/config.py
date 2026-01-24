@@ -3,7 +3,6 @@ import os
 
 # Default config - override via CONFIG_PATH env var or database
 DEFAULT_CONFIG = {
-    "docs.google.com": {"method": "google-docs-api"},
     "snorkl.app": {"method": "screenshot"},
     "student.snorkl.app": {"method": "screenshot"},
     "boomlearning.com": {"method": "screenshot"},

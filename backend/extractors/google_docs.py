@@ -6,6 +6,12 @@ async def extract_via_google_docs(doc_id: str, token: str) -> dict:
     Fetch document content via Google Docs API.
     Token is provided by the extension via chrome.identity.getAuthToken()
     """
+    if not token:
+        return {
+            "success": False,
+            "error": "Missing Google Docs OAuth token. Check extension OAuth client_id and sign-in."
+        }
+
     url = f"https://docs.googleapis.com/v1/documents/{doc_id}"
 
     async with httpx.AsyncClient() as client:
@@ -15,10 +21,22 @@ async def extract_via_google_docs(doc_id: str, token: str) -> dict:
         )
 
         if response.status_code != 200:
-            return {
-                "success": False,
-                "error": f"Google Docs API error: {response.status_code}"
-            }
+            error_detail = None
+            try:
+                payload = response.json()
+                if isinstance(payload, dict):
+                    error_detail = payload.get("error", {}).get("message")
+            except Exception:
+                error_detail = None
+
+            if not error_detail:
+                error_detail = response.text.strip()[:200] or None
+
+            message = f"Google Docs API error: {response.status_code}"
+            if error_detail:
+                message = f"{message} - {error_detail}"
+
+            return {"success": False, "error": message}
 
         doc = response.json()
 
