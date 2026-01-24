@@ -1,5 +1,12 @@
 const BACKEND_URL = 'http://localhost:8000';
-let siteConfig = {};
+const DEFAULT_SITE_CONFIG = {
+  'snorkl.app': { method: 'screenshot' },
+  'student.snorkl.app': { method: 'screenshot' },
+  'boomlearning.com': { method: 'screenshot' },
+  'wow.boomlearning.com': { method: 'screenshot' },
+  '*': { method: 'dom' }
+};
+let siteConfig = { ...DEFAULT_SITE_CONFIG };
 
 // Fetch config on startup and periodically
 chrome.runtime.onStartup.addListener(fetchConfig);
@@ -9,12 +16,13 @@ setInterval(fetchConfig, 5 * 60 * 1000); // Every 5 minutes
 async function fetchConfig() {
   try {
     const response = await fetch(`${BACKEND_URL}/config`);
-    siteConfig = await response.json();
+    const remoteConfig = await response.json();
+    siteConfig = { ...DEFAULT_SITE_CONFIG, ...remoteConfig };
     chrome.storage.local.set({ siteConfig });
   } catch (e) {
     // Fall back to cached config
     const cached = await chrome.storage.local.get('siteConfig');
-    siteConfig = cached.siteConfig || { '*': { method: 'dom' } };
+    siteConfig = { ...DEFAULT_SITE_CONFIG, ...(cached.siteConfig || {}) };
   }
 }
 

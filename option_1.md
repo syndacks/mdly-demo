@@ -10,7 +10,11 @@ Enhance the current clipboard-based approach to capture the full surrounding par
 
 ## Proposed Solution: Hybrid Approach
 1. **Use clipboard** for the selected word (already working)
-2. **Use Google Docs API** to fetch the full paragraph containing that word
+2. **Use Google Docs API** to fetch the **entire document content** as context
+
+This matches the behavior on other sites (e.g., timeforkids.com) where DOM extraction provides:
+- `word`: The selected text
+- `context`: The entire article/page content (not just the paragraph)
 
 ## Implementation Plan
 
@@ -41,10 +45,11 @@ Enhance the current clipboard-based approach to capture the full surrounding par
 - Function `fetchDocumentContent(documentId, authToken)`
   - Makes API call to `https://docs.googleapis.com/v1/documents/{documentId}`
   - Returns full document structure
-- Function `findParagraphContainingText(documentContent, selectedText)`
-  - Searches through document structure for paragraph containing the selected text
-  - Returns full paragraph text
-  - Handles edge cases (text spans multiple elements, formatting, etc.)
+- Function `extractAllDocumentText(documentContent)`
+  - Extracts all text from the entire document (not just one paragraph)
+  - Walks through document body structure to collect all text content
+  - Returns concatenated plain text of the entire document
+  - This matches the DOM extraction behavior on other sites where context = full page content
 
 #### 2.2 Update Content Script
 **File**: `extension/content.js`
@@ -84,13 +89,14 @@ async function tryClipboardExtraction() {
       return { word: selectedWord, context: selectedWord };
     }
 
-    // 5. Find paragraph containing selected word
-    const paragraph = findParagraphContainingText(docContent, selectedWord);
-    const context = paragraph || selectedWord;
+    // 5. Extract ALL text from document (entire doc content)
+    const fullDocumentText = extractAllDocumentText(docContent);
+    const context = fullDocumentText || selectedWord;
 
-    debugLog('[EXTRACT] ✓ Got context from API:', {
+    debugLog('[EXTRACT] ✓ Got full document as context from API:', {
       word: selectedWord.substring(0, 50),
-      context: context.substring(0, 100)
+      contextLength: context.length,
+      contextPreview: context.substring(0, 100)
     });
 
     return { word: selectedWord, context };
@@ -149,10 +155,16 @@ function getDocumentId() {
    - Document ID extracted
    - Auth token obtained
    - API call successful
-   - Paragraph found and returned
+   - Full document text extracted
 6. Verify backend receives:
    - `word`: "millions"
-   - `context`: full paragraph containing "millions"
+   - `context`: **entire Google Doc content** (matches DOM extraction behavior on other sites)
+
+#### 4.3 Compare with DOM Extraction Behavior
+Test on timeforkids.com (or other DOM-based site):
+1. Select a word → verify `context` = full article text
+2. Test same flow on Google Docs → verify `context` = full document text
+3. Both should provide equivalent context scope
 
 ## Files to Create
 - `extension/auth.js` - OAuth flow
@@ -170,15 +182,17 @@ function getDocumentId() {
 
 ## Trade-offs
 **Pros**:
-- Full paragraph context (much better for AI processing)
+- **Entire document context** (matches DOM extraction behavior on other sites)
+- Much better context for AI processing (full doc vs. just selected word)
 - Clean separation: clipboard for precision, API for context
-- Graceful fallback to current behavior
+- Graceful fallback to current behavior if API fails
 
 **Cons**:
 - Requires OAuth permission (one-time user action)
 - Additional API latency (~200-500ms)
 - Requires Google Cloud project setup
 - API quota limits (10,000 requests/day free tier)
+- Large documents may result in very long context strings (but this matches DOM extraction behavior)
 
 ## Alternative: Programmatic Selection Expansion (Option 3)
 If API integration is too complex, we could try:

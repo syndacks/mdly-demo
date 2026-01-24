@@ -26,3 +26,6 @@
 {"domain": "docs.google.com", "method": "dom", "success": true, "latency": 14, "cached": true, "unknownDomain": true, "error": null, "timestamp": "2026-01-24T15:16:16.636Z", "logged_at": "2026-01-24T15:16:16.638510"}
 {"domain": "docs.google.com", "method": "dom", "success": true, "latency": 18, "cached": true, "unknownDomain": true, "error": null, "timestamp": "2026-01-24T15:19:12.059Z", "logged_at": "2026-01-24T15:19:12.064224"}
 {"domain": "docs.google.com", "method": "dom", "success": true, "latency": 3, "cached": false, "unknownDomain": true, "error": null, "timestamp": "2026-01-24T15:19:17.498Z", "logged_at": "2026-01-24T15:19:17.499811"}
+{"domain": "you.ashbyhq.com", "method": "dom", "success": true, "latency": 8, "cached": false, "unknownDomain": true, "error": null, "timestamp": "2026-01-24T15:23:27.466Z", "logged_at": "2026-01-24T15:23:27.467891"}
+{"domain": "snorkl.app", "method": "dom", "success": true, "latency": 6, "cached": false, "unknownDomain": true, "error": null, "timestamp": "2026-01-24T15:24:20.650Z", "logged_at": "2026-01-24T15:24:20.651609"}
+{"domain": "wow.boomlearning.com", "method": "screenshot", "success": true, "latency": 6126, "cached": false, "unknownDomain": false, "error": null, "timestamp": "2026-01-24T15:26:28.907Z", "logged_at": "2026-01-24T15:26:28.910707"}
