@@ -12,6 +12,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const domain = new URL(tab.url).hostname;
+    if (domain === 'docs.google.com' || domain.endsWith('.docs.google.com')) {
+      showError('Google Docs: use the Dig deeper bubble on the page.');
+      return;
+    }
 
     // Get extraction method for this domain
     const { method } = await chrome.runtime.sendMessage({
@@ -23,8 +27,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       extractViaDOM(tab);
     } else if (method === 'screenshot') {
       extractViaScreenshot(tab, domain);
-    } else if (method === 'google-docs-api') {
-      extractViaGoogleDocs(tab);
     }
   } catch (err) {
     showError(`Startup error: ${err.message || err}`);
@@ -77,37 +79,6 @@ async function extractViaScreenshot(tab, domain) {
       screenshot: screenshot,
       url: tab.url,
       domain: domain
-    }
-  });
-
-  showResult(response);
-}
-
-async function extractViaGoogleDocs(tab) {
-  showLoading('Fetching document...');
-
-  // Extract doc ID from URL
-  const docIdMatch = tab.url.match(/\/d\/([a-zA-Z0-9_-]+)/);
-  if (!docIdMatch) {
-    showError('Could not find document ID');
-    return;
-  }
-  const docId = docIdMatch[1];
-
-  // Get auth token
-  const { token } = await chrome.runtime.sendMessage({
-    action: 'getGoogleDocsToken'
-  });
-
-  // Send to backend
-  const response = await chrome.runtime.sendMessage({
-    action: 'sendToBackend',
-    payload: {
-      method: 'google-docs-api',
-      docId: docId,
-      token: token,
-      url: tab.url,
-      domain: 'docs.google.com'
     }
   });
 

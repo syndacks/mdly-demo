@@ -37,13 +37,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true; // Async
   }
 
-  if (request.action === 'getGoogleDocsToken') {
-    chrome.identity.getAuthToken({ interactive: true }, (token) => {
-      sendResponse({ token });
-    });
-    return true; // Async
-  }
-
   if (request.action === 'sendToBackend') {
     sendToBackend(request.payload).then(sendResponse);
     return true; // Async
