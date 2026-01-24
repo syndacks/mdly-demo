@@ -19,7 +19,7 @@ const bubble = isTopFrame ? document.createElement('button') : null;
 if (bubble) {
   bubble.id = 'mdly-dig-deeper';
   bubble.type = 'button';
-  bubble.textContent = 'Dig deeper';
+  bubble.textContent = 'Translate';
   bubble.style.cssText = [
     'position: fixed !important',
     'z-index: 2147483647 !important',
@@ -302,7 +302,7 @@ if (isGoogleDocs) {
   function hideBubble() {
     if (!bubble) return;
     bubble.style.display = 'none';
-    bubble.textContent = 'Dig deeper';
+    bubble.textContent = 'Translate';
   }
 
   function showBubbleAt(x, y) {
@@ -834,7 +834,7 @@ if (isGoogleDocs) {
       setDictionaryCardState({
         word: '',
         translation: '',
-        status: 'Select text to translate, then click Dig deeper.',
+        status: 'Select text to translate, then click Translate.',
         context: ''
       });
     });
@@ -976,7 +976,7 @@ if (!isGoogleDocs) {
   function hideBubble() {
     if (!bubble) return;
     bubble.style.display = 'none';
-    bubble.textContent = 'Dig deeper';
+    bubble.textContent = 'Translate';
   }
 
   function showBubbleAt(x, y) {
@@ -1285,7 +1285,7 @@ if (!isGoogleDocs) {
       setDictionaryCardState({
         word: '',
         translation: '',
-        status: 'Select text to translate, then click Dig deeper.',
+        status: 'Select text to translate, then click Translate.',
         context: ''
       });
     });

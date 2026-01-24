@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const domain = new URL(tab.url).hostname;
     if (domain === 'docs.google.com' || domain.endsWith('.docs.google.com')) {
-      showError('Google Docs: use the Dig deeper bubble on the page.');
+      showError('Google Docs: use the Translate bubble on the page.');
       return;
     }
 
@@ -91,7 +91,7 @@ async function extractViaScreenshot(tab, domain) {
     chrome.tabs.sendMessage(tab.id, { action: 'clearOcrContext' });
   }
 
-  showResult(response);
+  clearResult();
 }
 
 function showResult(response) {
@@ -105,4 +105,8 @@ function showError(message) {
 
 function showLoading(message) {
   document.getElementById('result').innerText = message;
+}
+
+function clearResult() {
+  document.getElementById('result').innerText = '';
 }
