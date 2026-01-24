@@ -57,6 +57,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true; // Async
   }
 
+  if (request.action === 'translateWord') {
+    translateWord(request.word, request.targetLang).then(sendResponse);
+    return true; // Async
+  }
+
   return true;
 });
 
@@ -119,6 +124,22 @@ async function sendToBackend(payload) {
       latency: Date.now() - startTime,
       error: e.message
     });
+    return { success: false, error: e.message };
+  }
+}
+
+async function translateWord(word, targetLang) {
+  try {
+    const response = await fetch(`${BACKEND_URL}/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        word,
+        targetLang: targetLang || 'Spanish'
+      })
+    });
+    return await response.json();
+  } catch (e) {
     return { success: false, error: e.message };
   }
 }

@@ -16,6 +16,7 @@ from extractors.google_docs import extract_via_google_docs
 from cache import get_cached, set_cached
 from config import get_site_config
 from analytics import log_event
+from translate import translate_word
 
 app = FastAPI()
 
@@ -35,6 +36,19 @@ class ExtractionResponse(BaseModel):
     success: bool
     word: Optional[str] = None
     context: Optional[str] = None
+    cached: bool = False
+    error: Optional[str] = None
+
+
+class TranslateRequest(BaseModel):
+    word: str
+    targetLang: Optional[str] = "Spanish"
+
+
+class TranslateResponse(BaseModel):
+    success: bool
+    word: Optional[str] = None
+    translation: Optional[str] = None
     cached: bool = False
     error: Optional[str] = None
 
@@ -84,6 +98,12 @@ async def extract(request: ExtractionRequest):
 @app.get("/config")
 async def config():
     return get_site_config()
+
+
+@app.post("/translate", response_model=TranslateResponse)
+async def translate(request: TranslateRequest):
+    result = await translate_word(request.word, request.targetLang or "Spanish")
+    return TranslateResponse(**result)
 
 
 class AnalyticsEvent(BaseModel):

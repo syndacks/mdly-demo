@@ -21,9 +21,220 @@ const isGoogleDocs = location.hostname === 'docs.google.com' ||
                      location.hostname.endsWith('.docs.google.com') ||
                      isDocsTextFrame;
 
+const isTopFrame = window === window.top;
+const bubble = isTopFrame ? document.createElement('button') : null;
+if (bubble) {
+  bubble.id = 'mdly-dig-deeper';
+  bubble.type = 'button';
+  bubble.textContent = 'Dig deeper';
+  bubble.style.cssText = [
+    'position: fixed !important',
+    'z-index: 2147483647 !important',
+    'display: none !important',
+    'padding: 8px 14px !important',
+    'border-radius: 999px !important',
+    'border: none !important',
+    'background: #2563eb !important',
+    'color: #ffffff !important',
+    'font: 600 13px/1.2 Arial, sans-serif !important',
+    'box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4) !important',
+    'cursor: pointer !important',
+    'user-select: none !important',
+    'pointer-events: auto !important'
+  ].join(';');
+  // Append to body instead of documentElement for better positioning in iframes
+  (document.body || document.documentElement).appendChild(bubble);
+  console.log('[MDLY] Bubble created and attached to:', document.body ? 'body' : 'documentElement');
+}
+
+let dictionaryCard = null;
+let dictionaryCardParts = null;
+
+function ensureDictionaryCard() {
+  if (!isTopFrame) return null;
+
+  if (!document.getElementById('mdly-dictionary-style')) {
+    const style = document.createElement('style');
+    style.id = 'mdly-dictionary-style';
+    style.textContent = `
+#mdly-dictionary-card {
+  --mdly-card-bg: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  --mdly-card-border: #e5e7eb;
+  --mdly-card-text: #0f172a;
+  --mdly-card-muted: #475569;
+  --mdly-card-accent: #0f766e;
+  --mdly-card-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+  position: fixed;
+  right: 24px;
+  top: 80px;
+  width: 280px;
+  border-radius: 14px;
+  border: 1px solid var(--mdly-card-border);
+  background: var(--mdly-card-bg);
+  box-shadow: var(--mdly-card-shadow);
+  color: var(--mdly-card-text);
+  font-family: "Avenir Next", "Gill Sans", "Trebuchet MS", sans-serif;
+  z-index: 2147483647;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 160ms ease, transform 180ms ease;
+  display: none;
+  pointer-events: none;
+}
+#mdly-dictionary-card.mdly-dict-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+#mdly-dictionary-card .mdly-dict-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid #eef2f7;
+}
+#mdly-dictionary-card .mdly-dict-title {
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--mdly-card-accent);
+}
+#mdly-dictionary-card .mdly-dict-close {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 2px 6px;
+  line-height: 1;
+}
+#mdly-dictionary-card .mdly-dict-body {
+  padding: 14px;
+}
+#mdly-dictionary-card .mdly-dict-word {
+  font-family: "Palatino", "Palatino Linotype", "Book Antiqua", serif;
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  word-break: break-word;
+}
+#mdly-dictionary-card .mdly-dict-translation {
+  font-size: 15px;
+  color: var(--mdly-card-text);
+}
+#mdly-dictionary-card .mdly-dict-context {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--mdly-card-muted);
+}
+#mdly-dictionary-card .mdly-dict-context summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--mdly-card-accent);
+  list-style: none;
+}
+#mdly-dictionary-card .mdly-dict-context summary::-webkit-details-marker {
+  display: none;
+}
+#mdly-dictionary-card .mdly-dict-context-body {
+  margin-top: 6px;
+  color: var(--mdly-card-muted);
+  line-height: 1.4;
+  max-height: 140px;
+  overflow: auto;
+  padding-right: 4px;
+  white-space: pre-wrap;
+}
+#mdly-dictionary-card .mdly-dict-status {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--mdly-card-muted);
+}
+`;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  if (dictionaryCard) return dictionaryCard;
+
+  const card = document.createElement('div');
+  card.id = 'mdly-dictionary-card';
+  card.innerHTML = `
+    <div class="mdly-dict-header">
+      <div class="mdly-dict-title">Dictionary+</div>
+      <button class="mdly-dict-close" type="button" aria-label="Close">x</button>
+    </div>
+    <div class="mdly-dict-body">
+      <div class="mdly-dict-word" data-mdly-word></div>
+      <div class="mdly-dict-translation" data-mdly-translation></div>
+      <details class="mdly-dict-context" data-mdly-context-details>
+        <summary>Context</summary>
+        <div class="mdly-dict-context-body" data-mdly-context></div>
+      </details>
+      <div class="mdly-dict-status" data-mdly-status></div>
+    </div>
+  `;
+  (document.body || document.documentElement).appendChild(card);
+  dictionaryCard = card;
+  dictionaryCardParts = {
+    word: card.querySelector('[data-mdly-word]'),
+    translation: card.querySelector('[data-mdly-translation]'),
+    status: card.querySelector('[data-mdly-status]'),
+    context: card.querySelector('[data-mdly-context]'),
+    contextDetails: card.querySelector('[data-mdly-context-details]')
+  };
+  const closeBtn = card.querySelector('.mdly-dict-close');
+  closeBtn?.addEventListener('click', () => hideDictionaryCard());
+  return card;
+}
+
+function showDictionaryCard() {
+  const card = ensureDictionaryCard();
+  if (!card) return;
+  card.style.display = 'block';
+  requestAnimationFrame(() => {
+    card.classList.add('mdly-dict-visible');
+  });
+}
+
+function hideDictionaryCard() {
+  if (!dictionaryCard) return;
+  dictionaryCard.classList.remove('mdly-dict-visible');
+  setTimeout(() => {
+    if (dictionaryCard) dictionaryCard.style.display = 'none';
+  }, 200);
+}
+
+function setDictionaryCardState({ word, translation, status, context }) {
+  const card = ensureDictionaryCard();
+  if (!card || !dictionaryCardParts) return;
+  dictionaryCardParts.word.textContent = word || 'No text selected';
+  dictionaryCardParts.translation.textContent = translation || '';
+  dictionaryCardParts.status.textContent = status || '';
+  if (dictionaryCardParts.context) {
+    dictionaryCardParts.context.textContent = context || 'No context available.';
+  }
+  if (dictionaryCardParts.contextDetails) {
+    dictionaryCardParts.contextDetails.open = false;
+  }
+  showDictionaryCard();
+}
+
+function requestTranslation(word) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(
+      { action: 'translateWord', word, targetLang: 'Spanish' },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          resolve({ success: false, error: chrome.runtime.lastError.message });
+          return;
+        }
+        resolve(response || { success: false, error: 'empty_response' });
+      }
+    );
+  });
+}
+
 if (isGoogleDocs) {
   console.log(`[MDLY] Initializing Google Docs overlay in ${frameInfo}...`);
-  const isTopFrame = window === window.top;
   const debugEnabled = (() => {
     try {
       return localStorage.getItem('mdlyDebug') === '1';
@@ -34,29 +245,8 @@ if (isGoogleDocs) {
   const debugLog = (...args) => {
     if (debugEnabled) console.log('[MDLY DEBUG]', ...args);
   };
-  const bubble = isTopFrame ? document.createElement('button') : null;
-  if (bubble) {
-    bubble.id = 'mdly-dig-deeper';
-    bubble.type = 'button';
-    bubble.textContent = 'Dig deeper';
-    bubble.style.cssText = [
-      'position: fixed !important',
-      'z-index: 2147483647 !important',
-      'display: none !important',
-      'padding: 8px 14px !important',
-      'border-radius: 999px !important',
-      'border: none !important',
-      'background: #2563eb !important',
-      'color: #ffffff !important',
-      'font: 600 13px/1.2 Arial, sans-serif !important',
-      'box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4) !important',
-      'cursor: pointer !important',
-      'user-select: none !important',
-      'pointer-events: auto !important'
-    ].join(';');
-    // Append to body instead of documentElement for better positioning in iframes
-    (document.body || document.documentElement).appendChild(bubble);
-    console.log('[MDLY] Bubble created and attached to:', document.body ? 'body' : 'documentElement');
+  if (!bubble) {
+    debugLog('[MDLY] Bubble not created (not top frame).');
   }
 
   let hideTimer = null;
@@ -67,6 +257,8 @@ if (isGoogleDocs) {
   let dragStart = { x: 0, y: 0 };
   let lastSelection = { word: '', context: '' };
   let lastDocsSource = null;
+  let selectionDebounce = null;
+  let lastMouseUpAt = 0;
 
   // Track mouse position globally — use window + capture to beat Google Docs event handling
   window.addEventListener('mousemove', (e) => {
@@ -353,15 +545,25 @@ if (isGoogleDocs) {
   document.addEventListener('mouseup', (e) => {
     lastMouseX = e.clientX;
     lastMouseY = e.clientY;
+    lastMouseUpAt = Date.now();
     // Small delay to let selectionchange fire first so the selection is established
     setTimeout(() => {
       handleSelectionAfterEvent(e, didDrag);
     }, 10);
   }, true);
 
+  function scheduleSelectionHandle(e, allowFallback) {
+    if (isMouseDown) return;
+    if (Date.now() - lastMouseUpAt < 120) return;
+    if (selectionDebounce) clearTimeout(selectionDebounce);
+    selectionDebounce = setTimeout(() => {
+      handleSelectionAfterEvent(e, allowFallback);
+    }, 120);
+  }
+
   ['keyup', 'selectionchange'].forEach((eventName) => {
     document.addEventListener(eventName, () => {
-      handleSelectionAfterEvent(null, true);
+      scheduleSelectionHandle(null, true);
     });
   });
 
@@ -583,16 +785,43 @@ if (isGoogleDocs) {
       });
 
       if (cachedWord) {
-        debugLog('[CLICK] Using cached data, sending to backend');
+        debugLog('[CLICK] Using cached data, opening dictionary card');
+        hideBubble();
+        setDictionaryCardState({
+          word: cachedWord,
+          translation: '',
+          status: 'Translating to Spanish...',
+          context: cachedContext || cachedWord
+        });
         sendToBackend(cachedWord, cachedContext || cachedWord);
+        requestTranslation(cachedWord).then((result) => {
+          if (!result || !result.success) {
+            setDictionaryCardState({
+              word: cachedWord,
+              translation: '',
+              status: 'Translation failed. Try again.',
+              context: cachedContext || cachedWord
+            });
+            return;
+          }
+          setDictionaryCardState({
+            word: cachedWord,
+            translation: result.translation || '',
+            status: '',
+            context: cachedContext || cachedWord
+          });
+        });
         return;
       }
 
-      debugLog('[CLICK] No cached data, attempting extraction');
-      if (!requestExtractionFromFrame()) {
-        debugLog('[CLICK] No iframe extraction available, extracting from DOM');
-        extractFromDOM();
-      }
+      debugLog('[CLICK] No cached data available for translation');
+      hideBubble();
+      setDictionaryCardState({
+        word: '',
+        translation: '',
+        status: 'Select text to translate, then click Dig deeper.',
+        context: ''
+      });
     });
 
     bubble.addEventListener('mouseenter', () => {
@@ -708,6 +937,211 @@ if (isGoogleDocs) {
       }
     });
   }
+}
+
+if (!isGoogleDocs) {
+  const debugEnabled = (() => {
+    try {
+      return localStorage.getItem('mdlyDebug') === '1';
+    } catch (e) {
+      return false;
+    }
+  })();
+  const debugLog = (...args) => {
+    if (debugEnabled) console.log('[MDLY DEBUG]', ...args);
+  };
+
+  let hideTimer = null;
+  let lastSelection = { word: '', context: '' };
+
+  function hideBubble() {
+    if (!bubble) return;
+    bubble.style.display = 'none';
+    bubble.textContent = 'Dig deeper';
+  }
+
+  function showBubbleAt(x, y) {
+    if (!bubble) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    x = Math.max(8, Math.min(x, vw - 120));
+    y = Math.max(8, Math.min(y, vh - 50));
+    bubble.style.setProperty('left', `${x}px`, 'important');
+    bubble.style.setProperty('top', `${y}px`, 'important');
+    bubble.style.setProperty('display', 'block', 'important');
+  }
+
+  function scheduleHide() {
+    if (hideTimer) clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => hideBubble(), 4000);
+  }
+
+  function stripZeroWidth(str) {
+    return str.replace(/[\u200B-\u200D\uFEFF]/g, '');
+  }
+
+  function getSelectionRect(sel) {
+    if (!sel || sel.rangeCount === 0) return null;
+    const range = sel.getRangeAt(0);
+    const rects = Array.from(range.getClientRects());
+    const rect = rects.find((r) => r.width > 0 && r.height > 0) || range.getBoundingClientRect();
+    if (!rect || (rect.width === 0 && rect.height === 0)) return null;
+    return rect;
+  }
+
+  function getPageMeta() {
+    let domain = '';
+    try {
+      domain = new URL(window.location.href).hostname;
+    } catch (e) {
+      domain = window.location.hostname || '';
+    }
+    return { url: window.location.href, domain };
+  }
+
+  function computeSelectionPayload(e) {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+
+    const selectedText = stripZeroWidth(sel.toString().trim());
+    if (!selectedText) return null;
+
+    const parentBlock = findParentBlock(sel.anchorNode);
+    const context = stripZeroWidth(parentBlock?.innerText || parentBlock?.textContent || '') || selectedText;
+
+    const rect = getSelectionRect(sel);
+    let x, y;
+    if (rect) {
+      x = rect.right + 8;
+      y = rect.top < 40 ? rect.bottom + 8 : rect.top - 30;
+    } else if (e && typeof e.clientX === 'number') {
+      x = e.clientX + 10;
+      y = e.clientY - 40;
+    } else {
+      return null;
+    }
+
+    return {
+      word: selectedText,
+      context,
+      x,
+      y
+    };
+  }
+
+  function handleSelectionEvent(e) {
+    const payload = computeSelectionPayload(e);
+    if (!payload || !bubble) return false;
+
+    bubble.dataset.selectedWord = payload.word;
+    bubble.dataset.context = payload.context;
+    lastSelection = { word: payload.word, context: payload.context };
+    showBubbleAt(payload.x, payload.y);
+    scheduleHide();
+    return true;
+  }
+
+  function sendToBackend(word, context) {
+    const { url, domain } = getPageMeta();
+    const payload = {
+      method: 'dom',
+      word,
+      context: context || word,
+      url,
+      domain
+    };
+    chrome.runtime.sendMessage(
+      { action: 'sendToBackend', payload },
+      () => {}
+    );
+  }
+
+  document.addEventListener('mouseup', (e) => {
+    setTimeout(() => {
+      handleSelectionEvent(e);
+    }, 10);
+  }, true);
+
+  ['keyup', 'selectionchange'].forEach((eventName) => {
+    document.addEventListener(eventName, (e) => {
+      handleSelectionEvent(e);
+    });
+  });
+
+  document.addEventListener('dblclick', (e) => {
+    setTimeout(() => {
+      handleSelectionEvent(e);
+    }, 10);
+  }, true);
+
+  document.addEventListener('scroll', () => hideBubble(), true);
+  window.addEventListener('blur', () => hideBubble());
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideBubble();
+  });
+
+  if (bubble) {
+    bubble.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const cachedWord = stripZeroWidth(bubble?.dataset?.selectedWord || '') ||
+        stripZeroWidth(lastSelection.word || '');
+      const cachedContext = stripZeroWidth(bubble?.dataset?.context || '') ||
+        stripZeroWidth(lastSelection.context || '');
+
+      if (cachedWord) {
+        hideBubble();
+        setDictionaryCardState({
+          word: cachedWord,
+          translation: '',
+          status: 'Translating to Spanish...',
+          context: cachedContext || cachedWord
+        });
+        sendToBackend(cachedWord, cachedContext || cachedWord);
+        requestTranslation(cachedWord).then((result) => {
+          if (!result || !result.success) {
+            setDictionaryCardState({
+              word: cachedWord,
+              translation: '',
+              status: 'Translation failed. Try again.',
+              context: cachedContext || cachedWord
+            });
+            return;
+          }
+          setDictionaryCardState({
+            word: cachedWord,
+            translation: result.translation || '',
+            status: '',
+            context: cachedContext || cachedWord
+          });
+        });
+        return;
+      }
+
+      hideBubble();
+      setDictionaryCardState({
+        word: '',
+        translation: '',
+        status: 'Select text to translate, then click Dig deeper.',
+        context: ''
+      });
+    });
+
+    bubble.addEventListener('mouseenter', () => {
+      if (hideTimer) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+    });
+
+    bubble.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+  }
+
+  debugLog('[MDLY] Generic DOM overlay initialized.');
 }
 
 function extractSelection() {
