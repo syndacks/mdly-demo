@@ -82,6 +82,15 @@ async function extractViaScreenshot(tab, domain) {
     }
   });
 
+  if (response?.success && response?.context) {
+    chrome.tabs.sendMessage(tab.id, {
+      action: 'showOcrContext',
+      context: response.context
+    });
+  } else {
+    chrome.tabs.sendMessage(tab.id, { action: 'clearOcrContext' });
+  }
+
   showResult(response);
 }
 

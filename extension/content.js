@@ -1,12 +1,3 @@
-// Listen for extraction requests from popup/background
-chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
-  if (request.action === 'extract') {
-    const result = extractSelection();
-    sendResponse(result);
-  }
-  return true; // Keep channel open for async
-});
-
 // Google Docs bubble + copy-capture extraction
 const frameInfo = window === window.top ? 'TOP FRAME' : `IFRAME (${window.frameElement?.className || 'unknown'})`;
 console.log(`[MDLY] Content script loaded in ${frameInfo}. Hostname:`, location.hostname);
@@ -22,6 +13,8 @@ const isGoogleDocs = location.hostname === 'docs.google.com' ||
                      isDocsTextFrame;
 
 const isTopFrame = window === window.top;
+let showOcrContextPanel = null;
+let hideOcrContextPanel = null;
 const bubble = isTopFrame ? document.createElement('button') : null;
 if (bubble) {
   bubble.id = 'mdly-dig-deeper';
@@ -46,6 +39,28 @@ if (bubble) {
   (document.body || document.documentElement).appendChild(bubble);
   console.log('[MDLY] Bubble created and attached to:', document.body ? 'body' : 'documentElement');
 }
+
+// Listen for extraction requests from popup/background
+chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+  if (request.action === 'extract') {
+    const result = extractSelection();
+    sendResponse(result);
+  }
+  if (request.action === 'showOcrContext') {
+    const { context } = request || {};
+    if (!isGoogleDocs && isTopFrame && context && typeof showOcrContextPanel === 'function') {
+      showOcrContextPanel(context);
+    }
+    sendResponse({ success: true });
+  }
+  if (request.action === 'clearOcrContext') {
+    if (!isGoogleDocs && isTopFrame && typeof hideOcrContextPanel === 'function') {
+      hideOcrContextPanel();
+    }
+    sendResponse({ success: true });
+  }
+  return true; // Keep channel open for async
+});
 
 let dictionaryCard = null;
 let dictionaryCardParts = null;
@@ -953,6 +968,10 @@ if (!isGoogleDocs) {
 
   let hideTimer = null;
   let lastSelection = { word: '', context: '' };
+  let ocrPanel = null;
+  let ocrTextEl = null;
+  let ocrOnlyMode = false;
+  let ocrContextText = '';
 
   function hideBubble() {
     if (!bubble) return;
@@ -999,7 +1018,150 @@ if (!isGoogleDocs) {
     return { url: window.location.href, domain };
   }
 
+  function ensureOcrPanel() {
+    if (!isTopFrame) return null;
+    if (!document.getElementById('mdly-ocr-style')) {
+      const style = document.createElement('style');
+      style.id = 'mdly-ocr-style';
+      style.textContent = `
+#mdly-ocr-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: min(420px, 92vw);
+  max-height: 38vh;
+  border-radius: 14px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+  font-family: "Avenir Next", "Gill Sans", "Trebuchet MS", sans-serif;
+  z-index: 2147483646;
+  display: none;
+}
+#mdly-ocr-panel .mdly-ocr-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid #eef2f7;
+}
+#mdly-ocr-panel .mdly-ocr-title {
+  font-weight: 700;
+  color: #0f766e;
+}
+#mdly-ocr-panel .mdly-ocr-close {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 2px 6px;
+  line-height: 1;
+}
+#mdly-ocr-panel .mdly-ocr-body {
+  padding: 12px;
+  overflow: auto;
+  max-height: calc(38vh - 44px);
+  font-size: 13px;
+  color: #1f2937;
+  line-height: 1.5;
+}
+#mdly-ocr-panel .mdly-ocr-word {
+  cursor: pointer;
+  padding: 1px 2px;
+  border-radius: 4px;
+}
+#mdly-ocr-panel .mdly-ocr-word:hover {
+  background: #e0f2fe;
+}
+`;
+      (document.head || document.documentElement).appendChild(style);
+    }
+
+    if (ocrPanel) return ocrPanel;
+    const panel = document.createElement('div');
+    panel.id = 'mdly-ocr-panel';
+    panel.innerHTML = `
+      <div class="mdly-ocr-header">
+        <div class="mdly-ocr-title">OCR Context</div>
+        <button class="mdly-ocr-close" type="button" aria-label="Close">x</button>
+      </div>
+      <div class="mdly-ocr-body" data-mdly-ocr-text></div>
+    `;
+    (document.body || document.documentElement).appendChild(panel);
+    ocrPanel = panel;
+    ocrTextEl = panel.querySelector('[data-mdly-ocr-text]');
+    ocrTextEl?.addEventListener('click', (event) => {
+      const target = event.target.closest('.mdly-ocr-word');
+      if (target) {
+        handleOcrWordClick(target);
+      }
+    });
+    panel.querySelector('.mdly-ocr-close')?.addEventListener('click', () => {
+      hideOcrContextPanel();
+    });
+    return panel;
+  }
+
+  function isWordToken(token) {
+    return /^[\p{L}\p{N}']+$/u.test(token);
+  }
+
+  function renderOcrText(context) {
+    if (!ocrTextEl) return;
+    ocrTextEl.textContent = '';
+    const tokens = context.match(/[\p{L}\p{N}']+|[^\p{L}\p{N}\s]+|\s+/gu) || [];
+    tokens.forEach((token) => {
+      if (/^\s+$/.test(token)) {
+        ocrTextEl.appendChild(document.createTextNode(token));
+        return;
+      }
+      if (isWordToken(token)) {
+        const span = document.createElement('span');
+        span.className = 'mdly-ocr-word';
+        span.dataset.word = token;
+        span.textContent = token;
+        ocrTextEl.appendChild(span);
+      } else {
+        ocrTextEl.appendChild(document.createTextNode(token));
+      }
+    });
+  }
+
+  function handleOcrWordClick(target) {
+    const word = target?.dataset?.word || target?.textContent?.trim();
+    if (!word || !bubble) return;
+    const rect = target.getBoundingClientRect();
+    const x = rect.right + 8;
+    const y = rect.top < 40 ? rect.bottom + 8 : rect.top - 30;
+    bubble.dataset.selectedWord = word;
+    bubble.dataset.context = ocrContextText || word;
+    lastSelection = { word, context: ocrContextText || word };
+    showBubbleAt(x, y);
+    scheduleHide();
+  }
+
+  function showOcrContextPanelImpl(context) {
+    const panel = ensureOcrPanel();
+    if (!panel) return;
+    ocrContextText = context || '';
+    ocrOnlyMode = true;
+    renderOcrText(ocrContextText);
+    panel.style.display = 'block';
+  }
+
+  function hideOcrContextPanelImpl() {
+    if (!ocrPanel) return;
+    ocrPanel.style.display = 'none';
+    ocrOnlyMode = false;
+    ocrContextText = '';
+  }
+
+  showOcrContextPanel = showOcrContextPanelImpl;
+  hideOcrContextPanel = hideOcrContextPanelImpl;
+
   function computeSelectionPayload(e) {
+    if (ocrOnlyMode) return null;
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
 
