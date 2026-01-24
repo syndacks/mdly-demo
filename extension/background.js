@@ -1,3 +1,5 @@
+importScripts('auth.js', 'google-docs-api.js');
+
 const BACKEND_URL = 'http://localhost:8000';
 const DEFAULT_SITE_CONFIG = {
   'snorkl.app': { method: 'screenshot' },
@@ -38,6 +40,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     sendResponse({ method });
   }
 
+  if (request.action === 'fetchGoogleDoc') {
+    fetchGoogleDocText(request.docId).then(sendResponse);
+    return true; // Async
+  }
+
   if (request.action === 'captureScreenshot') {
     chrome.tabs.captureVisibleTab(null, { format: 'png' }, (dataUrl) => {
       sendResponse({ screenshot: dataUrl });
@@ -52,6 +59,34 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
   return true;
 });
+
+async function fetchGoogleDocText(docId) {
+  if (!docId) {
+    return { success: false, error: 'missing_doc_id' };
+  }
+
+  let authResult = await getAuthToken({ interactive: true });
+  if (!authResult?.token) {
+    return { success: false, error: authResult?.error || 'auth_failed' };
+  }
+
+  let docResult = await fetchDocumentContent(docId, authResult.token);
+  if (!docResult.success && docResult.status === 401) {
+    await removeCachedAuthToken(authResult.token);
+    authResult = await getAuthToken({ interactive: true });
+    if (!authResult?.token) {
+      return { success: false, error: authResult?.error || 'auth_failed' };
+    }
+    docResult = await fetchDocumentContent(docId, authResult.token);
+  }
+
+  if (!docResult.success) {
+    return { success: false, error: docResult.error || 'docs_api_failed' };
+  }
+
+  const text = extractAllDocumentText(docResult.document);
+  return { success: true, text };
+}
 
 async function sendToBackend(payload) {
   const startTime = Date.now();

@@ -161,6 +161,30 @@ if (isGoogleDocs) {
     return { url: href, domain };
   }
 
+  function getDocumentId() {
+    const candidates = [window.location.href, document.referrer].filter(Boolean);
+    for (const href of candidates) {
+      const match = href.match(/\/document\/(?:u\/\d+\/)?d\/([a-zA-Z0-9-_]+)/);
+      if (match) return match[1];
+    }
+    return null;
+  }
+
+  function fetchGoogleDocContext(docId) {
+    return new Promise((resolve) => {
+      chrome.runtime.sendMessage(
+        { action: 'fetchGoogleDoc', docId },
+        (response) => {
+          if (chrome.runtime.lastError) {
+            resolve({ success: false, error: chrome.runtime.lastError.message });
+            return;
+          }
+          resolve(response || { success: false, error: 'empty_response' });
+        }
+      );
+    });
+  }
+
   // Note: DOM-based extraction no longer works in modern Google Docs (canvas rendering)
   // This function is kept for potential future use but currently returns null
   function getTextFromKixSelection() {
@@ -390,11 +414,30 @@ if (isGoogleDocs) {
       debugLog('[EXTRACT] Clipboard content:', clipboardText?.substring(0, 100));
 
       if (clipboardText && clipboardText.trim()) {
-        // Use the actual selected text as "word", full text as context
-        const trimmed = clipboardText.trim();
-        // For the "word", use just the selected text (which is what's in the clipboard)
-        // For context, we'll get the surrounding paragraph later via Google Docs API
-        return { word: trimmed, context: trimmed };
+        const selectedWord = clipboardText.trim();
+        const docId = getDocumentId();
+
+        if (!docId) {
+          return { word: selectedWord, context: selectedWord };
+        }
+
+        debugLog('[EXTRACT] Google Docs ID detected:', docId);
+
+        const apiResult = await fetchGoogleDocContext(docId);
+        if (!apiResult?.success) {
+          debugLog('[EXTRACT] Google Docs API failed, using selected text:', apiResult?.error);
+          return { word: selectedWord, context: selectedWord };
+        }
+
+        const fullDocumentText = apiResult.text || '';
+        const context = fullDocumentText.trim() ? fullDocumentText : selectedWord;
+        debugLog('[EXTRACT] ✓ Got full document context:', {
+          word: selectedWord.substring(0, 50),
+          contextLength: context.length,
+          contextPreview: context.substring(0, 100)
+        });
+
+        return { word: selectedWord, context };
       }
     } catch (err) {
       debugLog('[EXTRACT] ❌ Clipboard read failed:', err);

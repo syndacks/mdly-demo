@@ -9,6 +9,7 @@
   ],
   "host_permissions": [
     "https://docs.google.com/*",
+    "https://docs.googleapis.com/*",
     "https://YOUR_BACKEND_URL/*",
     "http://localhost:8000/*"
   ],
