@@ -7,6 +7,8 @@ DEFAULT_CONFIG = {
     "student.snorkl.app": {"method": "screenshot"},
     "boomlearning.com": {"method": "screenshot"},
     "wow.boomlearning.com": {"method": "screenshot"},
+    "wayground.com": {"method": "screenshot"},
+    "www.wayground.com": {"method": "screenshot"},
     "*": {"method": "dom"}
 }
 
