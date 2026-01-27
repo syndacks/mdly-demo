@@ -62,3 +62,5 @@
 {"domain": "wayground.com", "method": "screenshot", "success": true, "latency": 3441, "cached": false, "unknownDomain": false, "error": null, "timestamp": "2026-01-27T16:38:02.317Z", "logged_at": "2026-01-27T16:38:02.319570"}
 {"domain": "wayground.com", "method": "dom", "success": true, "latency": 5, "cached": false, "unknownDomain": false, "error": null, "timestamp": "2026-01-27T16:38:08.135Z", "logged_at": "2026-01-27T16:38:08.847345"}
 {"domain": "wayground.com", "method": "screenshot", "success": true, "latency": 3055, "cached": false, "unknownDomain": false, "error": null, "timestamp": "2026-01-27T16:38:19.461Z", "logged_at": "2026-01-27T16:38:19.462506"}
+{"domain": "quizlet.com", "method": "dom", "success": true, "latency": 6, "cached": false, "unknownDomain": true, "error": null, "timestamp": "2026-01-27T16:48:02.654Z", "logged_at": "2026-01-27T16:48:03.285992"}
+{"domain": "quizlet.com", "method": "dom", "success": true, "latency": 5, "cached": false, "unknownDomain": true, "error": null, "timestamp": "2026-01-27T16:48:09.349Z", "logged_at": "2026-01-27T16:48:10.150668"}
