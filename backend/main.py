@@ -43,6 +43,7 @@ class ExtractionResponse(BaseModel):
 class TranslateRequest(BaseModel):
     word: str
     targetLang: Optional[str] = "Spanish"
+    context: Optional[str] = None
 
 
 class TranslateResponse(BaseModel):
@@ -102,7 +103,11 @@ async def config():
 
 @app.post("/translate", response_model=TranslateResponse)
 async def translate(request: TranslateRequest):
-    result = await translate_word(request.word, request.targetLang or "Spanish")
+    result = await translate_word(
+        request.word,
+        request.targetLang or "Spanish",
+        request.context
+    )
     return TranslateResponse(**result)
 
 

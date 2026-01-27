@@ -233,10 +233,15 @@ function setDictionaryCardState({ word, translation, status, context }) {
   showDictionaryCard();
 }
 
-function requestTranslation(word) {
+function requestTranslation(word, context) {
   return new Promise((resolve) => {
+    const payload = { action: 'translateWord', word, targetLang: 'Spanish' };
+    const trimmedContext = typeof context === 'string' ? context.trim() : '';
+    if (trimmedContext && trimmedContext !== word) {
+      payload.context = trimmedContext.substring(0, 400);
+    }
     chrome.runtime.sendMessage(
-      { action: 'translateWord', word, targetLang: 'Spanish' },
+      payload,
       (response) => {
         if (chrome.runtime.lastError) {
           resolve({ success: false, error: chrome.runtime.lastError.message });
@@ -809,7 +814,7 @@ if (isGoogleDocs) {
           context: cachedContext || cachedWord
         });
         sendToBackend(cachedWord, cachedContext || cachedWord);
-        requestTranslation(cachedWord).then((result) => {
+        requestTranslation(cachedWord, cachedContext).then((result) => {
           if (!result || !result.success) {
             setDictionaryCardState({
               word: cachedWord,
@@ -1261,7 +1266,7 @@ if (!isGoogleDocs) {
           context: cachedContext || cachedWord
         });
         sendToBackend(cachedWord, cachedContext || cachedWord);
-        requestTranslation(cachedWord).then((result) => {
+        requestTranslation(cachedWord, cachedContext).then((result) => {
           if (!result || !result.success) {
             setDictionaryCardState({
               word: cachedWord,

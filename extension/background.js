@@ -58,7 +58,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   if (request.action === 'translateWord') {
-    translateWord(request.word, request.targetLang).then(sendResponse);
+    translateWord(request.word, request.targetLang, request.context).then(sendResponse);
     return true; // Async
   }
 
@@ -130,14 +130,15 @@ async function sendToBackend(payload) {
   }
 }
 
-async function translateWord(word, targetLang) {
+async function translateWord(word, targetLang, context) {
   try {
     const response = await fetch(`${BACKEND_URL}/translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         word,
-        targetLang: targetLang || 'Spanish'
+        targetLang: targetLang || 'Spanish',
+        context: context || ''
       })
     });
     return await response.json();

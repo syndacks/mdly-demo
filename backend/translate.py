@@ -1,5 +1,7 @@
+import hashlib
 import os
 import re
+from typing import Optional
 
 import anthropic
 
@@ -25,14 +27,27 @@ def _clean_translation(text: str) -> str:
     cleaned = re.sub(r"^['\"]|['\"]$", "", cleaned)
     return cleaned.strip()
 
+def _normalize_context(context: Optional[str]) -> str:
+    if not context:
+        return ""
+    return " ".join(context.split()).strip()
 
-async def translate_word(word: str, target_lang: str = "Spanish") -> dict:
+
+async def translate_word(
+    word: str,
+    target_lang: str = "Spanish",
+    context: Optional[str] = None
+) -> dict:
     if not word or not word.strip():
         return {"success": False, "error": "missing_word"}
 
     normalized_word = word.strip()
     normalized_lang = (target_lang or "Spanish").strip()
+    normalized_context = _normalize_context(context)
     cache_key = f"translate:{normalized_lang.lower()}:{normalized_word.lower()}"
+    if normalized_context and normalized_context.lower() != normalized_word.lower():
+        context_hash = hashlib.sha256(normalized_context.encode("utf-8")).hexdigest()[:12]
+        cache_key = f"{cache_key}:{context_hash}"
     cached = get_cached(cache_key)
     if cached:
         return {
@@ -49,10 +64,14 @@ async def translate_word(word: str, target_lang: str = "Spanish") -> dict:
     model = os.environ.get("ANTHROPIC_TRANSLATE_MODEL", "claude-3-5-haiku-20241022")
     prompt = (
         f"Translate the following word or short phrase into {normalized_lang}.\n"
+        "If context is provided, use it to choose the best meaning.\n"
         "Return only the translation, no quotes, no extra text.\n"
         f"If the input is already {normalized_lang}, return it as-is.\n\n"
         f"Input: {normalized_word}"
     )
+    if normalized_context and normalized_context.lower() != normalized_word.lower():
+        context_snippet = normalized_context[:600]
+        prompt = f"{prompt}\n\nContext: {context_snippet}"
 
     try:
         response = client.messages.create(
