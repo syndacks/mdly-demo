@@ -41,7 +41,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   if (request.action === 'fetchGoogleDoc') {
-    fetchGoogleDocText(request.docId).then(sendResponse);
+    fetchGoogleDocContext(request.docId, request.selectedText).then(sendResponse);
     return true; // Async
   }
 
@@ -65,7 +65,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   return true;
 });
 
-async function fetchGoogleDocText(docId) {
+async function fetchGoogleDocContext(docId, selectedText) {
   if (!docId) {
     return { success: false, error: 'missing_doc_id' };
   }
@@ -89,8 +89,10 @@ async function fetchGoogleDocText(docId) {
     return { success: false, error: docResult.error || 'docs_api_failed' };
   }
 
-  const text = extractAllDocumentText(docResult.document);
-  return { success: true, text };
+  const paragraphs = extractDocumentParagraphs(docResult.document);
+  const scoped = buildScopedContext(paragraphs, selectedText);
+  const text = scoped.context || '';
+  return { success: true, text, matchCount: scoped.matchCount };
 }
 
 async function sendToBackend(payload) {

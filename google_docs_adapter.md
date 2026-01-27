@@ -1,7 +1,7 @@
 # Google Docs Adapter (Clipboard + API)
 
 ## Purpose
-Provide reliable word + context extraction for Google Docs, where modern canvas-based rendering blocks DOM text access. The adapter keeps the current clipboard capture (what the user selected) and can optionally enrich context with the Google Docs API.
+Provide reliable word + scoped context extraction for Google Docs, where modern canvas-based rendering blocks DOM text access. The adapter keeps the current clipboard capture (what the user selected) and can optionally enrich context with the Google Docs API.
 
 ## Current Behavior (Works Today)
 - **Selection capture**: Google Docs DOM text is not accessible, so `window.getSelection()` is usually empty.
@@ -23,15 +23,15 @@ Provide reliable word + context extraction for Google Docs, where modern canvas-
 - **Cons**: Context limited to the selected text only.
 
 ### Hybrid (Clipboard + Docs API)
-- **Goal**: Preserve clipboard precision for `word`, use Docs API to provide full document context for `context`.
-- **Behavior match**: On DOM-based sites, context is usually the full page/article; the API path should mirror that.
+- **Goal**: Preserve clipboard precision for `word`, use Docs API to provide scoped context around the selected word/phrase.
+- **Behavior match**: On DOM-based sites, context is usually a local slice; the API path should mirror that while keeping tokens small.
 
 ## Data Flow (Hybrid)
 1. **Clipboard** captures the selected word.
 2. **Document ID** extracted from URL.
 3. **OAuth token** fetched via `chrome.identity`.
 4. **Docs API** pulls document body content.
-5. **All text** is extracted and used as `context`.
+5. **Scoped snippets** are extracted around the selected word/phrase.
 6. **Fallback** to clipboard-only on any failure.
 
 ## Implementation Plan
@@ -48,12 +48,13 @@ Provide reliable word + context extraction for Google Docs, where modern canvas-
 ### Phase 2: Docs API Client
 - `extension/google-docs-api.js`
   - `fetchDocumentContent(documentId, authToken)`.
-  - `extractAllDocumentText(documentContent)` walks the body structure to build a full text string.
+  - `extractDocumentParagraphs(documentContent)` walks the body structure to build paragraphs.
+  - `buildScopedContext(paragraphs, selectedWord)` builds bounded context snippets.
 - `extension/content.js`
   - Enhance `tryClipboardExtraction()` to:
     - Capture `selectedWord` via clipboard.
-    - Fetch full document text via API when possible.
-    - Return `{ word: selectedWord, context: fullDocumentText }`.
+    - Fetch scoped context via API when possible.
+    - Return `{ word: selectedWord, context: scopedContext }`.
 
 ### Phase 3: Integration + Fallbacks
 - `extension/background.js`
@@ -78,29 +79,29 @@ async function tryClipboardExtraction() {
   if (!token) return { word: selectedWord, context: selectedWord };
 
   const doc = await fetchDocumentContent(docId, token);
-  const fullText = doc ? extractAllDocumentText(doc) : null;
+  const scoped = doc ? buildScopedContext(extractDocumentParagraphs(doc), selectedWord) : null;
 
-  return { word: selectedWord, context: fullText || selectedWord };
+  return { word: selectedWord, context: scoped?.context || selectedWord };
 }
 ```
 
 ## Testing Checklist
 - **Clipboard only**: Select text, verify `word === context`.
-- **Hybrid happy path**: OAuth granted, API returns content, verify `context` is full document.
+- **Hybrid happy path**: OAuth granted, API returns content, verify `context` is scoped snippets.
 - **Auth failure**: Permission denied → clipboard-only.
 - **API failure**: Network or quota issues → clipboard-only.
 - **Non-Docs URL**: Clipboard-only.
 
 ## Trade-offs
 **Pros**
-- Full-document context (matches DOM extraction behavior on other sites).
+- Scoped context (keeps token usage small).
 - High precision on selected word.
 - Robust fallback behavior.
 
 **Cons**
 - Requires OAuth consent and Google Cloud project.
 - API latency and quota limits.
-- Very large documents yield long context strings.
+- Very large documents can still produce multiple snippets (bounded by caps).
 
 ## Alternative (Option 3: Selection Expansion)
 A lightweight attempt to expand selection to paragraph boundaries and copy the paragraph. This is likely unreliable due to canvas rendering but may be worth a quick experiment.
@@ -114,6 +115,6 @@ const paragraph = await navigator.clipboard.readText();
 ```
 
 ## Open Questions
-- Do we want **full document** context or **paragraph-only** context from the API?
-- Should we cap context size for very large documents before sending to backend?
+- Do we want **paragraph snippets** or **fixed window snippets** for scoped context?
+- What should the **context size cap** be for very large documents?
 - Do we need a background proxy for API calls due to CSP in the content script?

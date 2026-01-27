@@ -377,10 +377,10 @@ if (isGoogleDocs) {
     return null;
   }
 
-  function fetchGoogleDocContext(docId) {
+  function fetchGoogleDocContext(docId, selectedText) {
     return new Promise((resolve) => {
       chrome.runtime.sendMessage(
-        { action: 'fetchGoogleDoc', docId },
+        { action: 'fetchGoogleDoc', docId, selectedText },
         (response) => {
           if (chrome.runtime.lastError) {
             resolve({ success: false, error: chrome.runtime.lastError.message });
@@ -640,15 +640,15 @@ if (isGoogleDocs) {
 
         debugLog('[EXTRACT] Google Docs ID detected:', docId);
 
-        const apiResult = await fetchGoogleDocContext(docId);
+        const apiResult = await fetchGoogleDocContext(docId, selectedWord);
         if (!apiResult?.success) {
           debugLog('[EXTRACT] Google Docs API failed, using selected text:', apiResult?.error);
           return { word: selectedWord, context: selectedWord };
         }
 
-        const fullDocumentText = apiResult.text || '';
-        const context = fullDocumentText.trim() ? fullDocumentText : selectedWord;
-        debugLog('[EXTRACT] ✓ Got full document context:', {
+        const scopedContext = apiResult.text || '';
+        const context = scopedContext.trim() ? scopedContext : selectedWord;
+        debugLog('[EXTRACT] ✓ Got scoped document context:', {
           word: selectedWord.substring(0, 50),
           contextLength: context.length,
           contextPreview: context.substring(0, 100)

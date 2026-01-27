@@ -50,3 +50,4 @@
 {"domain": "wayground.com", "method": "dom", "success": true, "latency": 7, "cached": false, "unknownDomain": true, "error": null, "timestamp": "2026-01-24T16:29:03.079Z", "logged_at": "2026-01-24T16:29:03.837361"}
 {"domain": "wow.boomlearning.com", "method": "screenshot", "success": true, "latency": 7065, "cached": false, "unknownDomain": false, "error": null, "timestamp": "2026-01-24T16:29:28.213Z", "logged_at": "2026-01-24T16:29:28.219764"}
 {"domain": "wow.boomlearning.com", "method": "dom", "success": true, "latency": 9, "cached": false, "unknownDomain": false, "error": null, "timestamp": "2026-01-24T16:29:34.201Z", "logged_at": "2026-01-24T16:29:34.970941"}
+{"domain": "docs.google.com", "method": "dom", "success": true, "latency": 20, "cached": false, "unknownDomain": true, "error": null, "timestamp": "2026-01-27T14:40:41.992Z", "logged_at": "2026-01-27T14:40:42.590649"}
