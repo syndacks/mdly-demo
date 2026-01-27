@@ -2,6 +2,7 @@
 
 Chrome extension + FastAPI backend that extracts page content and user selections across educational websites. Demonstrates DOM extraction, Google Docs API integration, and screenshot/OCR — structured to scale to hundreds of domains via remote-configured site rules.
 
+Watch a video demo here: https://www.loom.com/share/df0acb896e244426bbd94fd655ec3ded
 ---
 
 ## Quick start
